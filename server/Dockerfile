@@ -31,7 +31,7 @@ COPY --from=builder /app/target/release/server /app/server
 
 COPY --from=builder /app/migration /app/migration
 
-ENV RUST_LOG=orazen_api=info,tower_http=info
+ENV RUST_LOG=athena_api=info,tower_http=info
 
 EXPOSE 8080
 
