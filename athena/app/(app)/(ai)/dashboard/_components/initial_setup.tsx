@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
   IconCheck,
@@ -9,6 +8,7 @@ import {
   IconChevronRight,
   IconX,
 } from "@tabler/icons-react";
+import { FlickeringGrid } from "@/components/flickering-grid";
 import { listApiKeys } from "@/lib/actions/api-keys";
 import { listModelConfigs } from "@/lib/actions/models";
 import { getGuardStats } from "@/lib/actions/guard";
@@ -26,7 +26,6 @@ interface SetupStep {
   notConfiguredLabel: string;
   buttonLabel: string;
   href: string;
-  image: string;
 }
 
 function StatusBadge({
@@ -150,13 +149,28 @@ function StepRow({ step }: { step: SetupStep }) {
         </div>
       </div>
       <div className="flex-1 w-1/2 flex justify-end">
-        <Image
-          width={100}
-          height={100}
-          alt={step.title}
-          src={step.image}
-          className={step.configured ? "opacity-40" : "opacity-100"}
-        />
+        <div
+          className={`w-full flex relative h-full`}
+        >
+          <FlickeringGrid
+            className="h-[140px] w-full -right-[27px]"
+            squareSize={3}
+            gridGap={3}
+            color="#6468f0"
+            backgroundOpacity={0.15}
+            maxOpacity={0.7}
+            flickerChance={0.3}
+            logoText="Athena"
+            faded={false}
+            style={{
+              maskImage: "linear-gradient(to right, transparent 0%, black 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to right, transparent 0%, black 100%)",
+                position: "absolute",
+                top: "-67px",
+            }}
+          />
+        </div>
       </div>
     </div>
   );
@@ -253,7 +267,6 @@ export default function InitialSetup() {
       notConfiguredLabel: "Not Configured",
       buttonLabel: "Add Credentials",
       href: "/credentials",
-      image: "/official/logo-icon.webp",
     },
     {
       key: "models",
@@ -267,7 +280,6 @@ export default function InitialSetup() {
       notConfiguredLabel: "Not Set",
       buttonLabel: "Configure Model",
       href: "/models",
-      image: "/official/logo-icon.webp",
     },
     {
       key: "guard",
@@ -281,7 +293,6 @@ export default function InitialSetup() {
       notConfiguredLabel: "Not Tested",
       buttonLabel: "Test Connection",
       href: "/guard",
-      image: "/official/logo-icon.webp",
     },
     {
       key: "scan",
@@ -295,7 +306,6 @@ export default function InitialSetup() {
       notConfiguredLabel: "Pending",
       buttonLabel: "Start Scan",
       href: "/scanner",
-      image: "/official/logo-icon.webp",
     },
   ];
 
@@ -316,7 +326,7 @@ export default function InitialSetup() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-stone-800 font-medium text-base">
-              Welcome to Orazen Security Suite
+              Welcome to Athena Security Suite
             </p>
             <p className="text-stone-500 dark:text-stone-600 font-normal text-sm">
               Follow these steps to configure your LLM and start testing for

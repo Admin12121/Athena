@@ -50,7 +50,7 @@ const Features = () => {
       <div className="flex flex-col border-b  border-dashed">
         <div className="py-6 px-4 lg:px-6 flex flex-col gap-4">
           <p className="text-muted-foreground font-normal text-xs uppercase font-mono leading-4">
-            Orazen Solution
+            Athena Solution
           </p>
           <div className="flex flex-col gap-2">
             <h2 className="text-foreground font-normal text-2xl flex flex-col cooper">
@@ -60,7 +60,7 @@ const Features = () => {
               <span className="italic">for equitable participation.</span>
             </h2>
             <p className="text-muted-foreground font-normal text-sm text-justify leading-5 ">
-              Orazen combines real-time guardrails, red-team validation, and
+              Athena combines real-time guardrails, red-team validation, and
               observability so AI-powered services stay safe, reliable, and
               usable for everyone.
             </p>

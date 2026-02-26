@@ -45,7 +45,7 @@ const Why = () => {
           Theme Alignment
         </p>
         <p className="cooper text-center text-2xl font-normal text-foreground lg:whitespace-pre-line">
-          Orazen uses AI security to enable digital inclusion and accessibility.
+          Athena uses AI security to enable digital inclusion and accessibility.
           <br />
           The goal is safer access, not security for security&apos;s sake.
         </p>

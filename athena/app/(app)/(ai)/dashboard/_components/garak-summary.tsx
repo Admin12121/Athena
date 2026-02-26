@@ -353,6 +353,14 @@ export default function GarakSummary() {
                         {scan.scanType} scan
                       </span>
                     </div>
+                    {scan.status === "failed" && scan.errorMessage && (
+                      <span
+                        className="max-w-[260px] truncate text-[11px] text-red-400"
+                        title={scan.errorMessage}
+                      >
+                        {scan.errorMessage}
+                      </span>
+                    )}
 
                     {/* Progress bar for running scans */}
                     {(scan.status === "running" ||

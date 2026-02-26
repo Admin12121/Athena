@@ -65,6 +65,7 @@ interface ScanDisplay {
   progress: number;
   vulnerabilitiesFound: number;
   riskScore: number | null;
+  errorMessage: string | null;
   createdAt: string;
 }
 
@@ -226,6 +227,7 @@ export default function ScannerPage() {
                     status: result.status,
                     progress: result.progress,
                     vulnerabilitiesFound: result.vulnerabilitiesFound,
+                    errorMessage: result.errorMessage ?? null,
                   }
                 : s,
             ),
@@ -245,6 +247,7 @@ export default function ScannerPage() {
       probesCompleted: number;
       probesTotal: number;
       vulnerabilitiesFound: number;
+      errorMessage?: string;
     }) => {
       if (!monitoringScanId) return;
       setScans((prev) =>
@@ -255,6 +258,7 @@ export default function ScannerPage() {
                 status: liveProgress.status,
                 progress: liveProgress.progress,
                 vulnerabilitiesFound: liveProgress.vulnerabilitiesFound,
+                errorMessage: liveProgress.errorMessage ?? s.errorMessage,
               }
             : s,
         ),
@@ -303,6 +307,7 @@ export default function ScannerPage() {
           progress: s.progress,
           vulnerabilitiesFound: s.vulnerabilitiesFound,
           riskScore: s.riskScore,
+          errorMessage: s.errorMessage,
           createdAt: s.createdAt,
         })),
       );
@@ -518,6 +523,7 @@ export default function ScannerPage() {
             progress: 0,
             vulnerabilitiesFound: 0,
             riskScore: null,
+            errorMessage: null,
             createdAt: new Date().toISOString(),
           },
           ...prev,
@@ -1302,6 +1308,7 @@ export default function ScannerPage() {
               </Button>
             </div>
             <LiveScanMonitor
+              key={monitoringScanId}
               scanId={monitoringScanId}
               onProgress={handleLiveProgress}
               onComplete={() => {
@@ -1360,13 +1367,23 @@ export default function ScannerPage() {
                     className="border-b border-stone-200 last:border-0 hover:bg-stone-100"
                   >
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        {getStatusIcon(scan.status)}
-                        <span
-                          className={`text-xs px-2 py-0.5 rounded capitalize ${getStatusBadge(scan.status)}`}
-                        >
-                          {scan.status}
-                        </span>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          {getStatusIcon(scan.status)}
+                          <span
+                            className={`text-xs px-2 py-0.5 rounded capitalize ${getStatusBadge(scan.status)}`}
+                          >
+                            {scan.status}
+                          </span>
+                        </div>
+                        {scan.status === "failed" && scan.errorMessage && (
+                          <p
+                            className="max-w-[320px] truncate text-[11px] text-red-400"
+                            title={scan.errorMessage}
+                          >
+                            {scan.errorMessage}
+                          </p>
+                        )}
                       </div>
                     </td>
                     <td className="px-4 py-3 capitalize">{scan.scanType}</td>

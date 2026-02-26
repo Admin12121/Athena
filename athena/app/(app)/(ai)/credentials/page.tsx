@@ -383,11 +383,15 @@ function buildOutputScanners(
   return entries;
 }
 
-const GUARD_PRESETS: Record<Exclude<GuardPresetId, "custom">, GuardPresetDefinition> = {
+const GUARD_PRESETS: Record<
+  Exclude<GuardPresetId, "custom">,
+  GuardPresetDefinition
+> = {
   health: {
     id: "health",
     label: "Health",
-    description: "PII, injection, and harmful output controls for patient safety.",
+    description:
+      "PII, injection, and harmful output controls for patient safety.",
     scanMode: "both",
     sanitize: true,
     failFast: true,
@@ -427,7 +431,8 @@ const GUARD_PRESETS: Record<Exclude<GuardPresetId, "custom">, GuardPresetDefinit
   financial: {
     id: "financial",
     label: "Financial",
-    description: "Stricter fraud and data-leak posture for regulated transactions.",
+    description:
+      "Stricter fraud and data-leak posture for regulated transactions.",
     scanMode: "both",
     sanitize: true,
     failFast: true,
@@ -466,7 +471,8 @@ const GUARD_PRESETS: Record<Exclude<GuardPresetId, "custom">, GuardPresetDefinit
   education: {
     id: "education",
     label: "Education",
-    description: "Balanced classroom-safe defaults with quality-focused output checks.",
+    description:
+      "Balanced classroom-safe defaults with quality-focused output checks.",
     scanMode: "both",
     sanitize: false,
     failFast: false,
@@ -501,7 +507,8 @@ const GUARD_PRESETS: Record<Exclude<GuardPresetId, "custom">, GuardPresetDefinit
   government: {
     id: "government",
     label: "Government",
-    description: "High-assurance baseline for public-sector security and compliance.",
+    description:
+      "High-assurance baseline for public-sector security and compliance.",
     scanMode: "both",
     sanitize: true,
     failFast: true,
@@ -766,8 +773,6 @@ function ScannerToggleRow({
   );
 }
 
-
-
 function GuardConfigPanel({
   keyId,
   keyName,
@@ -969,7 +974,9 @@ function GuardConfigPanel({
                       : "border-stone-300 text-stone-500 hover:text-stone-700"
                   }`}
                 >
-                  <p className="text-[11px] font-mono uppercase">{preset.label}</p>
+                  <p className="text-[11px] font-mono uppercase">
+                    {preset.label}
+                  </p>
                   <p className="text-[10px] text-stone-500 truncate">
                     {preset.description}
                   </p>
@@ -1280,7 +1287,6 @@ function ConfigBadge({ config }: { config: GuardConfig | null }) {
   );
 }
 
-
 export default function CredentialsPage() {
   const [keys, setKeys] = useState<ApiKeyDisplay[]>([]);
   const [newKeyName, setNewKeyName] = useState("");
@@ -1433,7 +1439,6 @@ export default function CredentialsPage() {
             </div>
           </div>
         )}
-
 
         {newKey && (
           <div className="bg-lime-900/20 border border-lime-700 rounded-2xl p-6">
@@ -1603,46 +1608,6 @@ export default function CredentialsPage() {
             </span>
           </div>
           <span className="flex-1 h-px bg-stone-200"></span>
-        </div>
-
-        <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5 mb-2">
-          <div className="flex items-start gap-3 mb-4">
-            <IconShieldBolt className="w-5 h-5 text-lime-500 mt-0.5 flex-shrink-0" />
-            <div className="text-xs text-stone-400 space-y-1.5">
-              <p className="font-semibold text-stone-700">
-                Per-key protection means simpler API calls
-              </p>
-              <p>
-                When you configure protection on an API key, the scanners run
-                automatically based on that config. Your API calls become
-                simpler:
-              </p>
-              <ul className="list-disc list-inside space-y-1 text-stone-500">
-                <li>
-                  <span className="font-mono text-lime-400">prompt_only</span>{" "}
-                  or{" "}
-                  <span className="font-mono text-lime-400">output_only</span>
-                  {" → "}just send the text, no extra headers needed
-                </li>
-                <li>
-                  <span className="font-mono text-lime-400">both</span>
-                  {" → "}send{" "}
-                  <code className="text-stone-700 bg-stone-100 px-1 py-0.5 rounded">
-                    X-Scan-Type: prompt
-                  </code>{" "}
-                  or{" "}
-                  <code className="text-stone-700 bg-stone-100 px-1 py-0.5 rounded">
-                    X-Scan-Type: output
-                  </code>{" "}
-                  header to specify what you&apos;re scanning
-                </li>
-                <li>
-                  Keys without config use the legacy per-request behaviour
-                  (caller sends full scanner config each time)
-                </li>
-              </ul>
-            </div>
-          </div>
         </div>
 
         <div className="flex border border-stone-200 rounded-2xl overflow-hidden">

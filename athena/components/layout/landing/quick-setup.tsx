@@ -6,7 +6,7 @@ export default function QuickSetup() {
           Presentation Fit
         </p>
         <h2 className="text-foreground font-normal text-2xl cooper text-center">
-          Show how Orazen removes barriers to information, services, and digital interactions
+          Show how Athena removes barriers to information, services, and digital interactions
         </h2>
       </div>
     </div>

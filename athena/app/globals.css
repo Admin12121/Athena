@@ -10,6 +10,9 @@
     --color-foreground: var(--foreground);
     --font-sans: var(--font-sans);
     --font-mono: var(--font-geist-mono);
+    --font-editorial: var(--font-editorial);
+    --font-great-vibes: var(--font-great-vibes);
+    --font-mondwest: var(--font-mondwest);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -307,4 +310,53 @@ li::marker {
 ::view-transition-new(root) {
     animation: none;
     mix-blend-mode: normal;
+}
+
+.curve-transition svg,
+.curve-transition .background {
+  position: fixed;
+  height: calc(100vh + 600px);
+  width: 100vw;
+  pointer-events: none;
+  left: 0;
+  top: 0;
+}
+
+.curve-transition {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+  isolation: isolate;
+}
+
+.curve-transition .background {
+  background-color: black;
+  transition: opacity 0s linear 0.1s;
+  z-index: 0;
+}
+
+.curve-transition svg {
+  z-index: 1;
+}
+
+.curve-transition .route {
+  position: fixed;
+  left: 50%;
+  top: 40%;
+  color: white;
+  font-size: 46px;
+  line-height: 1;
+  z-index: 2;
+  transform: translateX(-50%);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-family: var(--font-jetbrains-mono);
+}
+
+.curve-transition path {
+  fill: black;
 }

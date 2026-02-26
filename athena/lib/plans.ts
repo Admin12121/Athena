@@ -1,5 +1,5 @@
 // ============================================================
-// Orazen — Subscription Plan Configuration
+// Athena — Subscription Plan Configuration
 // ============================================================
 // Single source of truth for all plan tiers, limits, pricing,
 // and feature flags. Used by account page, usage section,

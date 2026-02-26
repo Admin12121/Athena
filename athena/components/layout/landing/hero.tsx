@@ -47,11 +47,10 @@ const Hero = () => {
                 </svg>
               </Button>
             </Link>
-            <span className="jetbrains-mono text-muted-foreground/55 pointer-events-none absolute -top-10 left-40 size-full -rotate-34 text-[10px]">
-              15+ guard scanners <br /> 150+ red-team probes <br /> reduced
-              access barriers
+            <span className="jetbrains-mono text-muted-foreground/55 pointer-events-none absolute top-10 left-20 size-full -rotate-34 text-[10px]">
+             total security
             </span>
-            <ScribbledArrowToRight className="text-muted-foreground/55 pointer-events-none absolute top-2 left-22 size-full rotate-190" />
+            <ScribbledArrowToRight className="text-muted-foreground/55 pointer-events-none absolute top-2 left-12 size-full rotate-170" />
           </div>
         </div>
       </div>

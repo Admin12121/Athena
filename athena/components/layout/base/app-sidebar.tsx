@@ -140,9 +140,10 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
                   alt="logo"
                   width={24}
                   height={24}
+                  className="dark:invert"
                 />
                 <span className="text-base font-semibold cooper">
-                  Orazen.
+                  Athena.
                 </span>
               </Link>
             </SidebarMenuButton>

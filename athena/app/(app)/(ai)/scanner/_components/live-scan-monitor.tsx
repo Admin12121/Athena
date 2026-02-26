@@ -39,6 +39,7 @@ interface ScanProgress {
   probesCompleted: number;
   probesTotal: number;
   vulnerabilitiesFound: number;
+  errorMessage?: string;
 }
 
 interface LiveScanMonitorProps {
@@ -130,6 +131,7 @@ export default function LiveScanMonitor({
     [],
   );
   const [probeLogs, setProbeLogs] = useState<ProbeLog[]>([]);
+  const [scanErrorMessage, setScanErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"feed" | "timeline" | "logs">(
     "feed",
   );
@@ -160,8 +162,12 @@ export default function LiveScanMonitor({
           probesCompleted: result.probesCompleted,
           probesTotal: result.probesTotal,
           vulnerabilitiesFound: result.vulnerabilitiesFound,
+          errorMessage: result.errorMessage,
         };
         setProgress(newProgress);
+        if (result.errorMessage) {
+          setScanErrorMessage(result.errorMessage);
+        }
         onProgress?.(newProgress);
 
         if (
@@ -256,9 +262,25 @@ export default function LiveScanMonitor({
           es.close();
         });
 
-        es.addEventListener("failed", () => {
+        es.addEventListener("failed", (event) => {
+          let failedMessage: string | undefined;
+          try {
+            const data = JSON.parse((event as MessageEvent).data ?? "{}");
+            if (typeof data.error_message === "string" && data.error_message) {
+              failedMessage = data.error_message;
+            }
+          } catch {
+            // ignore parse errors
+          }
+          if (failedMessage) {
+            setScanErrorMessage(failedMessage);
+          }
           setIsTerminal(true);
-          setProgress((prev) => ({ ...prev, status: "failed" }));
+          setProgress((prev) => ({
+            ...prev,
+            status: "failed",
+            errorMessage: failedMessage ?? prev.errorMessage,
+          }));
           if (!completeCalled.current) {
             completeCalled.current = true;
             onComplete?.();
@@ -384,6 +406,17 @@ export default function LiveScanMonitor({
             </span>
           </div>
         </div>
+
+        {progress.status === "failed" && (
+          <div className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2">
+            <p className="text-[10px] font-mono uppercase tracking-wider text-red-300">
+              Scan failure
+            </p>
+            <p className="mt-1 text-xs text-red-300 break-words">
+              {scanErrorMessage || progress.errorMessage || "Unknown scan failure"}
+            </p>
+          </div>
+        )}
 
         {/* Progress Bar */}
         <div className="flex items-center gap-3">

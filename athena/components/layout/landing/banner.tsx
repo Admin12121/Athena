@@ -5,7 +5,7 @@ const Banner = () => {
     <div className="mt-30 flex flex-col items-center justify-between gap-6 border-y border-dashed bg-background px-4 py-6 lg:flex-row lg:px-6">
       <Image
         src="/official/protector.png"
-        alt="Orazen Logo"
+        alt="Athena Logo"
         width={100}
         height={100}
       />
@@ -14,7 +14,7 @@ const Banner = () => {
           Safer AI interactions create more inclusive digital services.
         </p>
         <p className="text-center text-base font-normal text-muted-foreground whitespace-normal lg:text-start lg:whitespace-pre-line">
-          Orazen reduces trust barriers so people can safely access information,
+          Athena reduces trust barriers so people can safely access information,
           complete services, and participate equitably in digital environments.
         </p>
       </div>

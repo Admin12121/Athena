@@ -613,7 +613,7 @@ export function PricingCore({
     (pricing: TierPricing, column: PricingColumnType) => {
       if (pricing.price === -1) {
         window.location.href =
-          "mailto:sales@orazen.com?subject=Enterprise%20Plan%20Inquiry";
+          "mailto:sales@athena.com?subject=Enterprise%20Plan%20Inquiry";
         return;
       }
 

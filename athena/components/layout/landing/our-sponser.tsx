@@ -27,8 +27,8 @@ const sponsors: Sponsor[] = [
     imageClass: "h-20 w-40",
     image: null,
     description:
-      "Orazen helps teams run safer AI services so more people can access digital information and services with confidence.",
-    link: "mailto:admin@legions.dev?subject=Orazen%20Partnership",
+      "Athena helps teams run safer AI services so more people can access digital information and services with confidence.",
+    link: "mailto:admin@legions.dev?subject=Athena%20Partnership",
   },
 ];
 

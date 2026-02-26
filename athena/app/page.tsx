@@ -4,7 +4,8 @@ import Preloader from "@/components/layout/preloader";
 import { AnimatePresence, motion } from "framer-motion";
 import Header from "@/components/layout/landing/header";
 import Hero from "@/components/layout/landing/hero";
-
+import { FlickeringGrid } from "@/components/flickering-grid";
+import Hero_section from "@/components/layout/landing/hero_section";
 
 export default function Page() {
   const [isLoading, setIsLoading] = useState(true);
@@ -42,6 +43,19 @@ export default function Page() {
       >
         <Header />
         <Hero />
+        <div className="h-[calc(50svh-64px-150px)] relative">
+          <FlickeringGrid
+            className="absolute inset-0 z-0"
+            squareSize={3}
+            gridGap={3}
+            color="#6468f0"
+            backgroundOpacity={0.15}
+            maxOpacity={0.7}
+            flickerChance={0.3}
+            logoText="Athena"
+            faded={true}
+          />
+        </div>
       </motion.div>
     </main>
   );
