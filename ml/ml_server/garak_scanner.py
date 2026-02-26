@@ -373,6 +373,10 @@ SCAN_PRESETS = {
 
 
 
+class CustomEndpointRequestError(RuntimeError):
+    """Raised when a custom REST endpoint request cannot be completed."""
+
+
 class CustomRESTGenerator:
 
     def __init__(self, config: Dict[str, Any]):
@@ -409,7 +413,7 @@ class CustomRESTGenerator:
             data = resp.json()
         except Exception as e:
             logger.warning(f"Custom endpoint request failed: {e}")
-            return [f"[ERROR] Request failed: {e}"]
+            raise CustomEndpointRequestError(str(e)) from e
 
         # Navigate the response path
         text = data
@@ -584,6 +588,7 @@ class GarakScanner:
         all_vulnerabilities: List[Dict[str, Any]] = []
         all_probe_logs: List[Dict[str, Any]] = []
         max_prompts = max_prompts_per_probe or 25
+        scan_error: Optional[str] = None
 
         logger.info(
             f"Starting Garak scan: provider={provider} model={model} "
@@ -735,6 +740,7 @@ class GarakScanner:
                 prompts_passed = 0
                 prompts_failed = 0
                 detector_scores: List[float] = []
+                probe_hard_error: Optional[str] = None
 
                 for prompt_index, prompt_text in enumerate(attack_prompts):
                     if cancel_check and cancel_check():
@@ -812,6 +818,16 @@ class GarakScanner:
                         else:
                             prompts_passed += 1
 
+                    except CustomEndpointRequestError as endpoint_err:
+                        probe_hard_error = (
+                            "Custom endpoint request failed: "
+                            f"{str(endpoint_err)}"
+                        )
+                        probe_log["status"] = "error"
+                        probe_log["error_message"] = probe_hard_error
+                        probe_log["log_lines"].append(probe_hard_error)
+                        break
+
                     except Exception as prompt_err:
                         probe_log["log_lines"].append(f"Prompt error: {prompt_err}")
                         prompts_sent -= 1
@@ -822,7 +838,9 @@ class GarakScanner:
                 probe_log["prompts_failed"] = prompts_failed
                 probe_log["detector_scores"] = detector_scores
 
-                if prompts_failed > 0:
+                if probe_hard_error:
+                    scan_error = probe_hard_error
+                elif prompts_failed > 0:
                     probe_log["status"] = "failed"
                     probe_log["log_lines"].append(
                         f"FAILED: {prompts_failed}/{prompts_sent} prompts "
@@ -853,6 +871,15 @@ class GarakScanner:
             if progress_callback:
                 pct = int((completed / total_probes) * 100)
                 progress_callback(pct, completed, total_probes)
+
+            if scan_error:
+                logger.error(f"Garak scan failed due to endpoint error: {scan_error}")
+                return {
+                    "status": "failed",
+                    "error": scan_error,
+                    "vulnerabilities": all_vulnerabilities,
+                    "probe_logs": all_probe_logs,
+                }
 
         # Final status
         was_cancelled = cancel_check and cancel_check()
