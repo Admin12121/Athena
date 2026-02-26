@@ -93,11 +93,11 @@ export const auth = betterAuth({
 
   plugins: [
     twoFactor({
-      issuer: "Orazen",
+      issuer: "Athena",
     }),
     passkey({
       rpID: process.env.PASSKEY_RP_ID || "localhost",
-      rpName: process.env.PASSKEY_RP_NAME || "Orazen",
+      rpName: process.env.PASSKEY_RP_NAME || "Athena",
       origin: null,
     }),
     nextCookies(),

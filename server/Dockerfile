@@ -1,0 +1,37 @@
+FROM rust:latest AS builder
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y \
+    pkg-config \
+    libssl-dev \
+    protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY server/Cargo.toml ./Cargo.toml
+COPY server/build.rs ./build.rs
+COPY ml/ml_service.proto ./ml/ml_service.proto
+COPY server/src ./src
+COPY server/migrations ./migrations
+
+RUN cargo build --release
+
+FROM debian:bookworm-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y \
+    ca-certificates \
+    libssl3 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/target/release/server /app/server
+
+COPY --from=builder /app/migrations /app/migrations
+
+ENV RUST_LOG=athena_api=info,tower_http=info
+
+EXPOSE 8080
+
+CMD ["/app/server"]
