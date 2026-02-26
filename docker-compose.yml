@@ -101,6 +101,8 @@ services:
       - "50051"
     volumes:
       - ml_cache:/root/.cache
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test:
         [
@@ -236,3 +238,7 @@ networks:
   athena-network:
     name: athena-network
     driver: bridge
+    ipam:
+      config:
+        - subnet: 10.73.0.0/24
+          gateway: 10.73.0.1
