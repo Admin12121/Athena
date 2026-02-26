@@ -1,12 +1,15 @@
+mod api;
 mod cache;
 mod config;
 mod db;
+mod grpc;
 mod middleware;
 mod models;
 mod utils;
 
 use std::{env, net::SocketAddr};
 
+use api::routes;
 use axum::{
     Router,
     http::{HeaderValue, Method},
@@ -46,9 +49,11 @@ async fn main() {
         .init();
 
     let database_url = env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "postgresql://orafinite_user:orafinite_dev_password@localhost:5432/orazen".to_string()
+        "postgresql://athena_user:athena_dev_password@localhost:5432/athena".to_string()
     });
     let redis_url = env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
+    let ml_sidecar_url =
+        env::var("ML_SIDECAR_URL").unwrap_or_else(|_| "http://127.0.0.1:50051".to_string());
     let host = env::var("SERVER_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
     let port = env::var("SERVER_PORT")
         .ok()
@@ -83,7 +88,6 @@ async fn main() {
         }
     };
 
-    
     let write_buffer = WriteBuffer::spawn(db.clone());
     let state = api::AppState::new(db, redis, ml_sidecar_url, write_buffer);
 
@@ -109,9 +113,17 @@ async fn main() {
         }
     };
 
+    let app = Router::new()
+        .route("/ping", get(|| async { "pong" }))
+        .nest("/v1", routes::v1_routes())
+        .with_state(state)
+        .layer(CompressionLayer::new())
+        .layer(TraceLayer::new_for_http())
+        .layer(cors);
+
     let addr = format!("{host}:{port}")
-    .parse::<SocketAddr>()
-    .unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], port)));
+        .parse::<SocketAddr>()
+        .unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], port)));
 
     let listener = match TcpListener::bind(addr).await {
         Ok(listener) => listener,
@@ -120,6 +132,8 @@ async fn main() {
             std::process::exit(1);
         }
     };
+
+    println!("server listening on http://{addr}");
 
     if let Err(err) = axum::serve(listener, app).await {
         eprintln!("server error: {err}");

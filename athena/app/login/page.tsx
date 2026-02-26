@@ -106,7 +106,7 @@ export default function LoginPage() {
               <CardDescription>
                 {mode === "login"
                   ? "Sign in to your account"
-                  : "Get started with Orazen"}
+                  : "Get started with Athena"}
               </CardDescription>
             </CardHeader>
             <CardContent>

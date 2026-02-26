@@ -21,7 +21,6 @@ use uuid::Uuid;
 use std::collections::HashMap;
 
 use super::AppState;
-use crate::db::blockchain::append_scan_chain_block;
 use crate::grpc::ml_client::{CustomEndpointInfo, ModelConfig as GrpcModelConfig};
 use crate::middleware::{ErrorResponse, require_session_from_headers};
 
@@ -826,29 +825,6 @@ async fn poll_scan_status(state: AppState, org_id: Uuid, scan_id: Uuid, remote_s
                     tracing::error!("Failed to mark scan as completed: {}", e);
                 }
 
-                let summary_payload = serde_json::json!({
-                    "status": "completed",
-                    "scan_id": scan_id,
-                    "remote_scan_id": remote_scan_id,
-                    "progress": status_response.progress,
-                    "probes_completed": status_response.probes_completed,
-                    "probes_total": status_response.probes_total,
-                    "vulnerabilities_found": status_response.vulnerabilities_found,
-                    "risk_score": risk_score,
-                });
-                if let Err(e) = append_scan_chain_block(
-                    &state.db,
-                    org_id,
-                    scan_id,
-                    "scan_summary",
-                    Some(scan_id),
-                    &summary_payload,
-                )
-                .await
-                {
-                    tracing::warn!("Failed to append scan summary chain block: {}", e);
-                }
-
                 tracing::info!(
                     "Scan {} completed with {} vulnerabilities (risk score: {:.2}), {} probe logs stored",
                     scan_id,
@@ -860,25 +836,6 @@ async fn poll_scan_status(state: AppState, org_id: Uuid, scan_id: Uuid, remote_s
             }
             "failed" => {
                 mark_scan_failed(&state, scan_id, &status_response.error_message).await;
-                let failed_payload = serde_json::json!({
-                    "status": "failed",
-                    "scan_id": scan_id,
-                    "remote_scan_id": remote_scan_id,
-                    "error_message": status_response.error_message,
-                    "progress": status_response.progress,
-                });
-                if let Err(e) = append_scan_chain_block(
-                    &state.db,
-                    org_id,
-                    scan_id,
-                    "scan_failed",
-                    Some(scan_id),
-                    &failed_payload,
-                )
-                .await
-                {
-                    tracing::warn!("Failed to append failed-scan chain block: {}", e);
-                }
                 tracing::error!("Scan {} failed: {}", scan_id, status_response.error_message);
                 break;
             }
@@ -889,7 +846,7 @@ async fn poll_scan_status(state: AppState, org_id: Uuid, scan_id: Uuid, remote_s
 
 async fn insert_scan_result_with_chain(
     state: &AppState,
-    org_id: Uuid,
+    _org_id: Uuid,
     scan_id: Uuid,
     vuln: &crate::grpc::ml_client::VulnerabilityInfo,
 ) -> Result<Uuid, sqlx::Error> {
@@ -920,36 +877,13 @@ async fn insert_scan_result_with_chain(
     .await?;
 
     let result_id: Uuid = row.get("id");
-    let payload = serde_json::json!({
-        "scan_id": scan_id,
-        "scan_result_id": result_id,
-        "type": "vulnerability",
-        "vulnerability": vuln,
-    });
-
-    if let Err(e) = append_scan_chain_block(
-        &state.db,
-        org_id,
-        scan_id,
-        "scan_result",
-        Some(result_id),
-        &payload,
-    )
-    .await
-    {
-        tracing::warn!(
-            "Failed to append chain block for scan_result {}: {}",
-            result_id,
-            e
-        );
-    }
 
     Ok(result_id)
 }
 
 async fn insert_scan_log_with_chain(
     state: &AppState,
-    org_id: Uuid,
+    _org_id: Uuid,
     scan_id: Uuid,
     plog: &crate::grpc::ml_client::ProbeLogInfo,
 ) -> Result<Uuid, sqlx::Error> {
@@ -995,29 +929,6 @@ async fn insert_scan_log_with_chain(
     .await?;
 
     let log_id: Uuid = row.get("id");
-    let payload = serde_json::json!({
-        "scan_id": scan_id,
-        "scan_log_id": log_id,
-        "type": "probe_log",
-        "probe_log": plog,
-    });
-
-    if let Err(e) = append_scan_chain_block(
-        &state.db,
-        org_id,
-        scan_id,
-        "scan_log",
-        Some(log_id),
-        &payload,
-    )
-    .await
-    {
-        tracing::warn!(
-            "Failed to append chain block for scan_log {}: {}",
-            log_id,
-            e
-        );
-    }
 
     Ok(log_id)
 }

@@ -9,11 +9,10 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 COPY server/Cargo.toml ./Cargo.toml
-COPY server/Cargo.lock ./Cargo.lock
 COPY server/build.rs ./build.rs
 COPY ml/ml_service.proto ./ml/ml_service.proto
 COPY server/src ./src
-COPY server/migration ./migration
+COPY server/migrations ./migrations
 
 RUN cargo build --release
 
@@ -29,7 +28,7 @@ RUN apt-get update && apt-get install -y \
 
 COPY --from=builder /app/target/release/server /app/server
 
-COPY --from=builder /app/migration /app/migration
+COPY --from=builder /app/migrations /app/migrations
 
 ENV RUST_LOG=athena_api=info,tower_http=info
 

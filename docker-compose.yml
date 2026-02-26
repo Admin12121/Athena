@@ -74,7 +74,7 @@ services:
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
     volumes:
-      - ./server/migration:/migrations:ro
+      - ./server/migrations:/migrations:ro
     command:
       [
         "sh",
