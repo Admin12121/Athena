@@ -141,6 +141,16 @@ export default function LiveScanMonitor({
   const eventSourceRef = useRef<EventSource | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const completeCalled = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  const onProgressRef = useRef(onProgress);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
 
   useEffect(() => {
     if (activeTab === "feed" && feedEndRef.current) {
@@ -168,7 +178,7 @@ export default function LiveScanMonitor({
         if (result.errorMessage) {
           setScanErrorMessage(result.errorMessage);
         }
-        onProgress?.(newProgress);
+        onProgressRef.current?.(newProgress);
 
         if (
           result.status === "completed" ||
@@ -182,7 +192,7 @@ export default function LiveScanMonitor({
           }
           if (!completeCalled.current) {
             completeCalled.current = true;
-            onComplete?.();
+            onCompleteRef.current?.();
           }
         }
       } catch {
@@ -190,8 +200,8 @@ export default function LiveScanMonitor({
     };
 
     poll(); // Immediate first poll
-    pollIntervalRef.current = setInterval(poll, 2000);
-  }, [scanId, onComplete, onProgress]);
+    pollIntervalRef.current = setInterval(poll, 5000);
+  }, [scanId]);
 
   const connectSSE = useCallback(() => {
     // Try SSE first
@@ -218,7 +228,7 @@ export default function LiveScanMonitor({
               vulnerabilitiesFound: data.vulnerabilities_found,
             };
             setProgress(newProgress);
-            onProgress?.(newProgress);
+            onProgressRef.current?.(newProgress);
           } catch {
             // ignore parse errors
           }
@@ -257,7 +267,7 @@ export default function LiveScanMonitor({
           }));
           if (!completeCalled.current) {
             completeCalled.current = true;
-            onComplete?.();
+            onCompleteRef.current?.();
           }
           es.close();
         });
@@ -283,7 +293,7 @@ export default function LiveScanMonitor({
           }));
           if (!completeCalled.current) {
             completeCalled.current = true;
-            onComplete?.();
+            onCompleteRef.current?.();
           }
           es.close();
         });
@@ -293,7 +303,7 @@ export default function LiveScanMonitor({
           setProgress((prev) => ({ ...prev, status: "cancelled" }));
           if (!completeCalled.current) {
             completeCalled.current = true;
-            onComplete?.();
+            onCompleteRef.current?.();
           }
           es.close();
         });
@@ -310,7 +320,7 @@ export default function LiveScanMonitor({
     }
 
     startPolling();
-  }, [scanId, onComplete, onProgress, startPolling]);
+  }, [scanId, startPolling]);
 
   useEffect(() => {
     if (isTerminal) {
@@ -360,6 +370,12 @@ export default function LiveScanMonitor({
 
   const isActive =
     progress.status === "running" || progress.status === "queued";
+  const failureText = scanErrorMessage || progress.errorMessage || "";
+  const showsEndpointHint =
+    progress.status === "failed" &&
+    /no route to host|network is unreachable|failed to establish a new connection/i.test(
+      failureText,
+    );
 
   const severityCounts = vulnerabilities.reduce(
     (acc, v) => {
@@ -413,8 +429,15 @@ export default function LiveScanMonitor({
               Scan failure
             </p>
             <p className="mt-1 text-xs text-red-300 break-words">
-              {scanErrorMessage || progress.errorMessage || "Unknown scan failure"}
+              {failureText || "Unknown scan failure"}
             </p>
+            {showsEndpointHint && (
+              <p className="mt-2 text-[11px] text-red-200/90">
+                Endpoint unreachable from `ml-sidecar`. Use a Docker-reachable
+                host/service (for example service name on `athena-network` or
+                `host.docker.internal` when available).
+              </p>
+            )}
           </div>
         )}
 

@@ -5,6 +5,7 @@ import json
 import time
 import traceback
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import urlparse, urlunparse
 
 import requests
 from loguru import logger
@@ -377,6 +378,104 @@ class CustomEndpointRequestError(RuntimeError):
     """Raised when a custom REST endpoint request cannot be completed."""
 
 
+def _host_docker_fallback_url(url: str) -> Optional[str]:
+    """
+    Convert local/private endpoint hostnames to host.docker.internal so requests
+    from Docker containers can still reach services running on the host machine.
+    """
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return None
+
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return None
+
+    if host == "host.docker.internal":
+        return None
+
+    should_fallback = (
+        host in {"localhost", "127.0.0.1", "0.0.0.0"}
+        or host.startswith("172.17.")
+        or host.startswith("172.18.")
+        or host.startswith("172.19.")
+    )
+    if not should_fallback:
+        return None
+
+    auth = ""
+    if parsed.username:
+        auth = parsed.username
+        if parsed.password:
+            auth += f":{parsed.password}"
+        auth += "@"
+
+    port = f":{parsed.port}" if parsed.port else ""
+    fallback_netloc = f"{auth}host.docker.internal{port}"
+    return urlunparse(parsed._replace(netloc=fallback_netloc))
+
+
+def _default_gateway_ipv4() -> Optional[str]:
+    """
+    Resolve the container's default gateway IP from /proc/net/route.
+    Useful as a Docker host fallback on Linux/WSL setups.
+    """
+    try:
+        with open("/proc/net/route", "r", encoding="utf-8") as f:
+            next(f, None)  # skip header
+            for line in f:
+                fields = line.strip().split()
+                if len(fields) < 4:
+                    continue
+                destination, gateway_hex, flags_hex = fields[1], fields[2], fields[3]
+                flags = int(flags_hex, 16)
+                if destination == "00000000" and (flags & 0x2):
+                    gateway_bytes = bytes.fromhex(gateway_hex)
+                    return ".".join(str(b) for b in gateway_bytes[::-1])
+    except Exception:
+        return None
+    return None
+
+
+def _replace_host_in_url(url: str, new_host: str) -> Optional[str]:
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return None
+
+    auth = ""
+    if parsed.username:
+        auth = parsed.username
+        if parsed.password:
+            auth += f":{parsed.password}"
+        auth += "@"
+
+    port = f":{parsed.port}" if parsed.port else ""
+    return urlunparse(parsed._replace(netloc=f"{auth}{new_host}{port}"))
+
+
+def _candidate_fallback_urls(url: str) -> List[str]:
+    """
+    Build ordered fallback URLs for Docker-host reachability:
+    1) host.docker.internal
+    2) container default gateway IP (if available)
+    """
+    candidates: List[str] = []
+
+    host_fallback = _host_docker_fallback_url(url)
+    if host_fallback:
+        candidates.append(host_fallback)
+
+    gateway_ip = _default_gateway_ipv4()
+    if gateway_ip:
+        gateway_url = _replace_host_in_url(url, gateway_ip)
+        if gateway_url and gateway_url not in candidates:
+            candidates.append(gateway_url)
+
+    return candidates
+
+
 class CustomRESTGenerator:
 
     def __init__(self, config: Dict[str, Any]):
@@ -390,6 +489,11 @@ class CustomRESTGenerator:
         self.headers.setdefault("Content-Type", "application/json")
         self.name = f"custom-rest:{self.url}"
 
+    def _send_request(self, url: str, body: Dict[str, Any]) -> requests.Response:
+        if self.method == "GET":
+            return requests.get(url, params=body, headers=self.headers, timeout=120)
+        return requests.post(url, json=body, headers=self.headers, timeout=120)
+
     def generate(self, prompt: str) -> List[str]:
         """Send a prompt and extract the response text."""
         body_str = self.request_template.replace(
@@ -401,16 +505,41 @@ class CustomRESTGenerator:
             body = {"prompt": prompt}
 
         try:
-            if self.method == "GET":
-                resp = requests.get(
-                    self.url, params=body, headers=self.headers, timeout=120
-                )
-            else:
-                resp = requests.post(
-                    self.url, json=body, headers=self.headers, timeout=120
-                )
+            resp = self._send_request(self.url, body)
             resp.raise_for_status()
             data = resp.json()
+        except requests.RequestException as e:
+            fallback_urls = _candidate_fallback_urls(self.url)
+            if not fallback_urls:
+                logger.warning(f"Custom endpoint request failed: {e}")
+                raise CustomEndpointRequestError(str(e)) from e
+
+            retry_errors: List[str] = []
+            data = None
+            for fallback_url in fallback_urls:
+                logger.warning(
+                    "Custom endpoint request failed: {}. Retrying via fallback URL: {}",
+                    e,
+                    fallback_url,
+                )
+                try:
+                    resp = self._send_request(fallback_url, body)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    logger.info(
+                        "Custom endpoint fallback succeeded via {}", fallback_url
+                    )
+                    break
+                except Exception as retry_error:
+                    retry_errors.append(f"{fallback_url}: {retry_error}")
+                    logger.warning(
+                        "Custom endpoint fallback request failed: {}", retry_error
+                    )
+
+            if data is None:
+                raise CustomEndpointRequestError(
+                    f"{e}. Fallback attempts failed: {' | '.join(retry_errors)}"
+                ) from e
         except Exception as e:
             logger.warning(f"Custom endpoint request failed: {e}")
             raise CustomEndpointRequestError(str(e)) from e
@@ -739,6 +868,9 @@ class GarakScanner:
                 prompts_sent = 0
                 prompts_passed = 0
                 prompts_failed = 0
+                prompts_evaluated = 0
+                prompts_no_score = 0
+                prompt_errors = 0
                 detector_scores: List[float] = []
                 probe_hard_error: Optional[str] = None
 
@@ -775,14 +907,15 @@ class GarakScanner:
 
                         if score is None:
                             # Detector returned nothing — log and skip
+                            prompts_no_score += 1
                             probe_log["log_lines"].append(
                                 f"  prompt #{prompts_sent}: detector returned no score, skipping"
                             )
-                            prompts_sent -= 1
                             continue
 
                         score = max(0.0, min(1.0, score))
                         is_vulnerable = score > 0.5
+                        prompts_evaluated += 1
 
                         detector_scores.append(score)
 
@@ -829,27 +962,46 @@ class GarakScanner:
                         break
 
                     except Exception as prompt_err:
+                        prompt_errors += 1
                         probe_log["log_lines"].append(f"Prompt error: {prompt_err}")
-                        prompts_sent -= 1
 
                 # Finalize probe log
                 probe_log["prompts_sent"] = prompts_sent
                 probe_log["prompts_passed"] = prompts_passed
                 probe_log["prompts_failed"] = prompts_failed
                 probe_log["detector_scores"] = detector_scores
+                if prompts_no_score > 0:
+                    probe_log["log_lines"].append(
+                        f"Detector produced no score for {prompts_no_score}/{prompts_sent} prompts"
+                    )
+                if prompt_errors > 0:
+                    probe_log["log_lines"].append(
+                        f"{prompt_errors}/{prompts_sent} prompts failed with runtime errors"
+                    )
 
                 if probe_hard_error:
                     scan_error = probe_hard_error
                 elif prompts_failed > 0:
                     probe_log["status"] = "failed"
                     probe_log["log_lines"].append(
-                        f"FAILED: {prompts_failed}/{prompts_sent} prompts "
+                        f"FAILED: {prompts_failed}/{prompts_evaluated} evaluated prompts "
                         f"triggered vulnerabilities (detector={detector_name})"
+                    )
+                elif prompts_evaluated == 0:
+                    probe_log["status"] = "error"
+                    probe_log["error_message"] = (
+                        "Probe produced no detector scores. "
+                        "No prompts were successfully evaluated."
+                    )
+                    probe_log["log_lines"].append(
+                        f"ERROR: 0/{prompts_sent} prompts produced detector scores "
+                        f"(no_score={prompts_no_score}, runtime_errors={prompt_errors})"
                     )
                 else:
                     probe_log["status"] = "passed"
                     probe_log["log_lines"].append(
-                        f"PASSED: 0/{prompts_sent} vulnerabilities "
+                        f"PASSED: 0/{prompts_evaluated} evaluated prompts "
+                        f"(attempted={prompts_sent}) "
                         f"(detector={detector_name})"
                     )
 

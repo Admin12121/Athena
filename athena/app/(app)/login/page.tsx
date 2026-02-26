@@ -99,6 +99,7 @@ export default function LoginPage() {
                 alt="logo"
                 width={80}
                 height={80}
+                className="dark:invert"
               />
               <CardTitle className="text-xl">
                 {mode === "login" ? "Welcome back" : "Create account"}
