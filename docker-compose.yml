@@ -79,7 +79,7 @@ services:
       [
         "sh",
         "-c",
-        "if [ \"$(psql -h postgres -U ${POSTGRES_USER:-athena_user} -d ${POSTGRES_DB:-athena} -tAc \"SELECT to_regclass('public.verification')\")\" = \"verification\" ]; then echo 'Base schema already present'; else psql -h postgres -U ${POSTGRES_USER:-athena_user} -d ${POSTGRES_DB:-athena} -v ON_ERROR_STOP=1 -f /migrations/001_initial_schema.sql; fi && if [ \"$(psql -h postgres -U ${POSTGRES_USER:-athena_user} -d ${POSTGRES_DB:-athena} -tAc \"SELECT to_regclass('public.immutable_audit_chain')\")\" = \"immutable_audit_chain\" ]; then echo 'Immutable audit chain schema already present'; else psql -h postgres -U ${POSTGRES_USER:-athena_user} -d ${POSTGRES_DB:-athena} -v ON_ERROR_STOP=1 -f /migrations/002_immutable_audit_chain.sql; fi",
+        "if [ \"$(psql -h postgres -U ${POSTGRES_USER:-athena_user} -d ${POSTGRES_DB:-athena} -tAc \"SELECT to_regclass('public.verification')\")\" = \"verification\" ]; then echo 'Base schema already present'; elif [ -f /migrations/001_initial_schema.sql ]; then psql -h postgres -U ${POSTGRES_USER:-athena_user} -d ${POSTGRES_DB:-athena} -v ON_ERROR_STOP=1 -f /migrations/001_initial_schema.sql; else echo 'Skipping base schema migration: /migrations/001_initial_schema.sql not found'; fi",
       ]
     depends_on:
       postgres:

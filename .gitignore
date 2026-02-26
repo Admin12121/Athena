@@ -1,3 +1,80 @@
+# Environment files
 .env
-.git.sh
+.env*
 
+# Dependencies
+node_modules/
+athena/node_modules/
+server/target/
+
+# Build outputs
+athena/.next/
+athena/out/
+athena/build/
+server/target/
+dist/
+
+# Cache
+athena/.turbo/
+.cache/
+*.tsbuildinfo
+
+# Uploads
+uploads/
+server/uploads/
+
+# Database
+*.db
+*.sqlite
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+bun-debug.log*
+lerna-debug.log*
+
+# Testing
+coverage/
+.nyc_output/
+athena/coverage/
+*.lcov
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.st*
+# Lock files (keep bun.lockb and Cargo.lock)
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# TypeScript
+next-env.d.ts
+
+# Docker
+docker-compose.override.yml
+
+# Misc
+*.pem
+.vercel
+.contentlayer
+
+# Temporary
+tmp/
+temp/
+*.tmp
+cleanup.txt
+
+# OS
+Thumbs.db
+.DS_Store
+
+dev.ps1
+PROJECT.md
+SECURITY_AUDIT.md
