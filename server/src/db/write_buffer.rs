@@ -53,6 +53,7 @@ impl GuardLogEntry {
         response_id: Option<Uuid>,
     ) -> Self {
         let stored_prompt = if is_safe { None } else { prompt_text };
+        let stored_sanitized_prompt = if is_safe { None } else { sanitized_prompt };
 
         Self {
             id: Uuid::new_v4(),
@@ -70,7 +71,7 @@ impl GuardLogEntry {
             scan_options,
             user_agent,
             request_type: "scan".to_string(),
-            sanitized_prompt,
+            sanitized_prompt: stored_sanitized_prompt,
             response_id,
             created_at: Utc::now(),
         }

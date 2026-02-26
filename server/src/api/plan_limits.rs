@@ -40,6 +40,16 @@ pub fn model_config_limit_for_plan(plan: &str) -> Option<i64> {
     }
 }
 
+pub fn garak_scan_limit_for_plan(plan: &str) -> Option<i64> {
+    match normalize_plan_id(plan) {
+        "free_trial" => Some(0),
+        "starter" => Some(10),
+        "pro" => Some(50),
+        "enterprise" => None,
+        _ => Some(0),
+    }
+}
+
 pub async fn resolve_effective_plan(
     db: &sqlx::PgPool,
     organization_id: Uuid,

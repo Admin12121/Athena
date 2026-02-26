@@ -7,7 +7,7 @@ use axum::{
         sse::{Event, KeepAlive, Sse},
     },
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveTime, Utc};
 use futures::stream::Stream;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -21,6 +21,7 @@ use uuid::Uuid;
 use std::collections::HashMap;
 
 use super::AppState;
+use super::plan_limits;
 use crate::grpc::ml_client::{CustomEndpointInfo, ModelConfig as GrpcModelConfig};
 use crate::middleware::{ErrorResponse, require_session_from_headers};
 
@@ -379,6 +380,105 @@ async fn get_user_org_id(
         )),
     }
 }
+
+fn current_billing_period() -> (DateTime<Utc>, DateTime<Utc>) {
+    let now = Utc::now();
+    let start = NaiveDate::from_ymd_opt(now.year(), now.month(), 1)
+        .unwrap_or(now.date_naive())
+        .and_time(NaiveTime::MIN)
+        .and_utc();
+
+    let (next_year, next_month) = if now.month() == 12 {
+        (now.year() + 1, 1)
+    } else {
+        (now.year(), now.month() + 1)
+    };
+
+    let end = NaiveDate::from_ymd_opt(next_year, next_month, 1)
+        .unwrap_or(now.date_naive())
+        .and_time(NaiveTime::MIN)
+        .and_utc();
+
+    (start, end)
+}
+
+async fn enforce_garak_scan_limit(
+    state: &AppState,
+    org_id: Uuid,
+) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    let effective_plan = plan_limits::resolve_effective_plan(&state.db, org_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(
+                "Failed to resolve organization plan for Garak scan limit: {}",
+                e
+            );
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse::new(
+                    "Failed to validate Garak scan limits",
+                    "PLAN_LOOKUP_FAILED",
+                )),
+            )
+        })?;
+
+    let Some(limit) = plan_limits::garak_scan_limit_for_plan(&effective_plan) else {
+        return Ok(());
+    };
+
+    let (period_start, period_end) = current_billing_period();
+    let used: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)
+        FROM scan
+        WHERE organization_id = $1
+          AND created_at >= $2
+          AND created_at < $3
+        "#,
+    )
+    .bind(org_id)
+    .bind(period_start.naive_utc())
+    .bind(period_end.naive_utc())
+    .fetch_one(&state.db)
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed counting Garak scans for limit enforcement: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse::new(
+                "Failed to validate Garak scan limits",
+                "GARAK_SCAN_COUNT_FAILED",
+            )),
+        )
+    })?;
+
+    if used >= limit {
+        return Err((
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(
+                ErrorResponse::new(
+                    format!(
+                        "Garak scan limit reached for {} plan ({}/{} this billing period). Upgrade your plan to run more vulnerability scans.",
+                        plan_limits::plan_display_name(&effective_plan),
+                        used,
+                        limit
+                    ),
+                    "GARAK_SCAN_LIMIT_REACHED",
+                )
+                .with_details(format!(
+                    "resource=garak_scans used={} limit={} period_start={} period_end={}",
+                    used,
+                    limit,
+                    period_start.to_rfc3339(),
+                    period_end.to_rfc3339()
+                )),
+            ),
+        ));
+    }
+
+    Ok(())
+}
+
 pub async fn start_scan(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -401,6 +501,9 @@ pub async fn start_scan(
         user.user_id,
         org_id
     );
+
+    enforce_garak_scan_limit(&state, org_id).await?;
+
     let active_scan_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM scan WHERE status IN ('queued', 'running')")
             .fetch_one(&state.db)
@@ -650,12 +753,14 @@ async fn run_garak_scan(
 }
 
 async fn mark_scan_failed(state: &AppState, scan_id: Uuid, error_message: &str) {
-    if let Err(e) =
-        sqlx::query("UPDATE scan SET status = 'failed', error_message = $2 WHERE id = $1")
-            .bind(scan_id)
-            .bind(error_message)
-            .execute(&state.db)
-            .await
+    if let Err(e) = sqlx::query(
+        "UPDATE scan SET status = 'failed', error_message = $2, completed_at = $3 WHERE id = $1",
+    )
+    .bind(scan_id)
+    .bind(error_message)
+    .bind(Utc::now().naive_utc())
+    .execute(&state.db)
+    .await
     {
         tracing::error!("Failed to mark scan {} as failed: {}", scan_id, e);
     }
@@ -835,8 +940,13 @@ async fn poll_scan_status(state: AppState, org_id: Uuid, scan_id: Uuid, remote_s
                 break;
             }
             "failed" => {
-                mark_scan_failed(&state, scan_id, &status_response.error_message).await;
-                tracing::error!("Scan {} failed: {}", scan_id, status_response.error_message);
+                let error_message = if status_response.error_message.trim().is_empty() {
+                    "Scan failed in ML service without an explicit error message".to_string()
+                } else {
+                    status_response.error_message.clone()
+                };
+                mark_scan_failed(&state, scan_id, &error_message).await;
+                tracing::error!("Scan {} failed: {}", scan_id, error_message);
                 break;
             }
             _ => {}
@@ -1849,7 +1959,9 @@ pub async fn scan_events(
             )
         })?;
 
-    let scan_row = sqlx::query("SELECT id, status FROM scan WHERE id = $1 AND created_by = $2")
+    let scan_row = sqlx::query(
+        "SELECT id, status, error_message FROM scan WHERE id = $1 AND created_by = $2",
+    )
         .bind(scan_id)
         .bind(&user.user_id)
         .fetch_optional(&state.db)
@@ -1868,6 +1980,7 @@ pub async fn scan_events(
         })?;
 
     let current_status: String = scan_row.get("status");
+    let current_error_message: Option<String> = scan_row.get("error_message");
 
     let (tx, rx) = mpsc::channel::<Event>(64);
 
@@ -1876,7 +1989,7 @@ pub async fn scan_events(
             Event::default().event("connected").data(
                 serde_json::json!({
                     "scan_id": scan_id,
-                    "status": current_status,
+                    "status": current_status.clone(),
                 })
                 .to_string(),
             ),
@@ -1885,9 +1998,21 @@ pub async fn scan_events(
 
     if current_status == "completed" || current_status == "failed" || current_status == "cancelled"
     {
+        let terminal_payload = if current_status == "failed" {
+            serde_json::json!({
+                "scan_id": scan_id,
+                "status": current_status.clone(),
+                "error_message": current_error_message,
+            })
+        } else {
+            serde_json::json!({
+                "scan_id": scan_id,
+                "status": current_status.clone(),
+            })
+        };
         let _ = tx
             .send(Event::default().event(&current_status).data(
-                serde_json::json!({ "scan_id": scan_id, "status": current_status }).to_string(),
+                terminal_payload.to_string(),
             ))
             .await;
     } else {
@@ -1919,7 +2044,7 @@ async fn poll_and_stream_events(state: AppState, scan_id: Uuid, tx: mpsc::Sender
 
         let row = match sqlx::query(
             r#"
-            SELECT status, progress, probes_completed, probes_total, vulnerabilities_found
+            SELECT status, progress, probes_completed, probes_total, vulnerabilities_found, error_message
             FROM scan WHERE id = $1
             "#,
         )
@@ -1936,6 +2061,7 @@ async fn poll_and_stream_events(state: AppState, scan_id: Uuid, tx: mpsc::Sender
         let probes_completed: i32 = row.get("probes_completed");
         let probes_total: i32 = row.get("probes_total");
         let vuln_count: i32 = row.get("vulnerabilities_found");
+        let error_message: Option<String> = row.get("error_message");
 
         if progress != last_progress {
             last_progress = progress;
@@ -2024,7 +2150,14 @@ async fn poll_and_stream_events(state: AppState, scan_id: Uuid, tx: mpsc::Sender
                     .send(
                         Event::default()
                             .event("failed")
-                            .data(serde_json::json!({ "scan_id": scan_id }).to_string()),
+                            .data(
+                                serde_json::json!({
+                                    "scan_id": scan_id,
+                                    "status": "failed",
+                                    "error_message": error_message,
+                                })
+                                .to_string(),
+                            ),
                     )
                     .await;
                 break;
