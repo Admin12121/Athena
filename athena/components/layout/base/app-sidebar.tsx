@@ -77,16 +77,16 @@ const navSecurity = [
     url: "/scanner",
     icon: IconRadar,
   },
-  // {
-  //   title: "LLM Guard",
-  //   url: "/guard",
-  //   icon: IconShieldBolt,
-  // },
-  // {
-  //   title: "Scan Reports",
-  //   url: "/reports",
-  //   icon: IconFileAnalytics,
-  // },
+  {
+    title: "LLM Guard",
+    url: "/guard",
+    icon: IconShieldBolt,
+  },
+  {
+    title: "Scan Reports",
+    url: "/reports",
+    icon: IconFileAnalytics,
+  },
   {
     title: "Activity Logs",
     url: "/logs",

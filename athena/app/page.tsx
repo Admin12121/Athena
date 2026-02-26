@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import Header from "@/components/layout/landing/header";
 import Hero from "@/components/layout/landing/hero";
 import { FlickeringGrid } from "@/components/flickering-grid";
-import Hero_section from "@/components/layout/landing/hero_section";
 
 export default function Page() {
   const [isLoading, setIsLoading] = useState(true);
